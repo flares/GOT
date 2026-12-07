@@ -42,31 +42,52 @@ const scenes=[
 let scene=0,timer=null,scale=1,x=0,y=0;
 const $=id=>document.getElementById(id), initials=n=>n.split(' ').map(w=>w[0]).slice(0,2).join('');
 
-let sceneTimeout=null, animations=[], remaining=4500, started=0;
+
+const fallbackPortrait = 'data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" fill="#425a53"/><circle cx="24" cy="17" r="9" fill="#b6c5b4"/><path d="M6 48c1-12 8-19 18-19s17 7 18 19" fill="#b6c5b4"/></svg>');
+function photo(n){return portraits[n]||fallbackPortrait}
+function photoTag(n,cls){return '<img class="'+cls+'" src="'+photo(n)+'" alt="" onerror="this.onerror=null;this.src=fallbackPortrait">'}
+const messages=[
+'Rangers venture beyond the Wall',
+'Will flees south; Ned carries out the sentence',
+'News of Jon Arryn reaches Winterfell',
+'The royal entourage travels to Winterfell',
+'Daenerys meets Khal Drogo in Pentos',
+'Daenerys and Drogo are wed',
+'Catelyn receives a secret message',
+'Bran discovers Jaime and Cersei'
+];
+let sceneTimeout=null, animations=[], remaining=3000, started=0, finished=false;
 function render(animate=false){
- let s=scenes[scene];$('sceneTitle').textContent=s[0];$('sceneText').textContent=s[1];$('sceneCount').textContent=String(scene+1).padStart(2,'0')+' / 08';$('timeline').value=scene;
- let m=$('markers');m.innerHTML='';animations=[];
+ let s=scenes[scene],m=$('markers');m.innerHTML='';animations=[];
  Object.entries(places).forEach(([n,p])=>{let b=document.createElement('button');b.className='marker';b.style.left=p[0]+'%';b.style.top=p[1]+'%';b.innerHTML='<span class="dot"></span>'+n;b.onclick=()=>showPlace(n);m.appendChild(b)});
- s[2].forEach((n,i)=>{let person=people.find(p=>p[0]===n);if(!person)return;let destination=(n==='Will'&&scene===1)?places.Winterfell:places[person[2]], b=document.createElement('button');
- b.className='marker person';let dx=(i%3-1)*3.6,dy=9+Math.floor(i/3)*5;let tx=destination[0]+dx,ty=destination[1]+dy;b.style.left=tx+'%';b.style.top=ty+'%';
- b.innerHTML='<img src="ranger.webp" alt=""><span>'+n+'</span>';b.onclick=()=>showPerson(n);m.appendChild(b);
- let from=(scene===1&&n==='Will')?places['Beyond the Wall']:(scene===3&&['Robert Baratheon','Cersei Lannister','Jaime Lannister','Tyrion Lannister','Joffrey Baratheon'].includes(n))?places["King's Landing"]:null;
- if(animate&&from){let a=b.animate([{left:(from[0]+dx)+'%',top:(from[1]+dy)+'%'},{left:tx+'%',top:ty+'%'}],{duration:3700,easing:'linear'});animations.push(a)}
+ s[2].forEach((n,i)=>{let person=people.find(p=>p[0]===n);if(!person)return;let destination=(n==='Will'&&scene===1)?places.Winterfell:places[person[2]],b=document.createElement('button');
+ b.className='marker person';let dx=(i%2===0?-58:58),dy=85+Math.floor(i/2)*62;
+ const at=(point,off,axis)=>'calc('+point[axis]+'% + '+off+'px)';
+ b.style.left=at(destination,dx,0);b.style.top=at(destination,dy,1);b.setAttribute('aria-label',n);
+ b.innerHTML=photoTag(n,'face')+'<span>'+n+'</span>';b.onclick=()=>showPerson(n);m.appendChild(b);
+ let from=(scene===0)?places['The Wall']:(scene===1&&n==='Will')?places['Beyond the Wall']:(scene===3&&['Robert Baratheon','Cersei Lannister','Jaime Lannister','Tyrion Lannister','Joffrey Baratheon'].includes(n))?places["King's Landing"]:null;
+ if(animate&&from){let a=b.animate([{left:at(from,dx,0),top:at(from,dy,1)},{left:at(destination,dx,0),top:at(destination,dy,1)}],{duration:3000,easing:'linear'});animations.push(a)}
  });
 }
-function stop(resetClock=false){if(sceneTimeout){clearTimeout(sceneTimeout);sceneTimeout=null;remaining=Math.max(0,remaining-(Date.now()-started))}animations.forEach(a=>a.pause());timer=null;$('play').innerHTML='▶ <span>Play story</span>';if(resetClock)remaining=4500}
-function schedule(){started=Date.now();sceneTimeout=setTimeout(()=>{sceneTimeout=null;if(scene===7){stop(true);return}scene++;remaining=4500;render(true);schedule()},remaining)}
-function goto(i){stop(true);scene=Math.max(0,Math.min(7,i));render(false)}
-$('play').onclick=()=>{if(timer){stop();return}if(scene===7){scene=0;remaining=4500;render()}timer=true;animations.forEach(a=>a.play());$('play').innerHTML='Ⅱ <span>Pause story</span>';schedule()};
-$('previous').onclick=()=>goto(scene-1);$('next').onclick=()=>goto(scene+1);$('timeline').oninput=e=>goto(+e.target.value);
-function sheet(html){$('sheetContent').innerHTML=html;$('backdrop').hidden=false}function showPerson(n){let p=people.find(p=>p[0]===n);let count=scene<p[3]?0:Math.min(p[4].length,1+Math.floor((scene-p[3])*p[4].length/(8-p[3])));sheet('<span class="tag">CHARACTER · S01E01</span><img class="portrait" src="ranger.webp" alt="Illustrated fantasy traveler"><h2 id="sheetTitle">'+n+'</h2><p>'+p[1]+'</p><div class="location"><span class="tag">LAST KNOWN LOCATION</span><strong>'+(scene<p[3]?'Not yet introduced':p[2])+'</strong></div><span class="tag">STORY SO FAR</span><ul>'+(count?p[4].slice(0,count).map(a=>'<li>'+a+'</li>').join(''):'<li>Not yet introduced at this point in the story.</li>')+'</ul><p>Introduced in S01E01 · Winter Is Coming</p>')}
+function showToast(){ $('toast').textContent=messages[scene];$('toast').hidden=false }
+function stop(resetClock=false){if(sceneTimeout){clearTimeout(sceneTimeout);sceneTimeout=null;remaining=Math.max(0,remaining-(Date.now()-started))}animations.forEach(a=>a.pause());timer=null;$('play').innerHTML='▶ <span>Resume</span>';$('play').setAttribute('aria-label','Resume episode');if(resetClock)remaining=3000}
+function schedule(){started=Date.now();sceneTimeout=setTimeout(()=>{sceneTimeout=null;if(scene===scenes.length-1){stop(true);finished=true;$('play').innerHTML='↻ <span>Replay episode</span>';$('play').setAttribute('aria-label','Replay episode');$('toast').textContent='Episode journey complete';return}scene++;remaining=3000;render(true);showToast();schedule()},remaining)}
+$('play').onclick=()=>{if(timer){stop();return}if(finished){finished=false;scene=0;remaining=3000;render(true)}else if(scene===0&&remaining===3000){render(true)}timer=true;animations.forEach(a=>a.play());$('play').innerHTML='Ⅱ <span>Pause</span>';$('play').setAttribute('aria-label','Pause episode');showToast();schedule()};
+function sheet(html){$('sheetContent').innerHTML=html;$('backdrop').hidden=false}function showPerson(n){let p=people.find(p=>p[0]===n);let count=scene<p[3]?0:Math.min(p[4].length,1+Math.floor((scene-p[3])*p[4].length/(8-p[3])));sheet('<span class="tag">CHARACTER · S01E01</span>'+photoTag(n,'portrait')+'<h2 id="sheetTitle">'+n+'</h2><p>'+p[1]+'</p><div class="location"><span class="tag">LAST KNOWN LOCATION</span><strong>'+(scene<p[3]?'Not yet introduced':(n==='Will'&&scene>=1?'Winterfell':p[2]))+'</strong></div><span class="tag">STORY SO FAR</span><ul>'+(count?p[4].slice(0,count).map(a=>'<li>'+a+'</li>').join(''):'<li>Not yet introduced at this point in the story.</li>')+'</ul><p>Introduced in S01E01 · Winter Is Coming</p>')}
 function showPlace(n){sheet('<span class="tag">PLACE · S01E01</span><h2 id="sheetTitle">'+n+'</h2><p>Explore the people connected to this place in the episode.</p>'+people.filter(p=>p[2]===n).map(p=>'<button class="listrow" data-person="'+p[0]+'"><span class="avatar">'+initials(p[0])+'</span><span><strong>'+p[0]+'</strong><small>'+p[1]+'</small></span><b>→</b></button>').join(''));bindPeople()}
 function bindPeople(){document.querySelectorAll('[data-person]').forEach(b=>b.onclick=()=>showPerson(b.dataset.person))}
 document.querySelectorAll('[data-list]').forEach(b=>b.onclick=()=>{let type=b.dataset.list;if(type==='people'){sheet('<span class="tag">EPISODE INDEX</span><h2 id="sheetTitle">People</h2><p>Characters appearing or discussed in this chapter. Tap a name to see their story so far.</p>'+people.map(p=>'<button class="listrow" data-person="'+p[0]+'"><span class="avatar">'+initials(p[0])+'</span><span><strong>'+p[0]+'</strong><small>'+p[1]+'</small></span><b>→</b></button>').join(''));bindPeople()}else if(type==='places'){sheet('<span class="tag">EPISODE INDEX</span><h2 id="sheetTitle">Places</h2><p>Key locations in the opening episode.</p>'+Object.keys(places).map(n=>'<button class="listrow" data-place="'+n+'"><span class="avatar">⌖</span><strong>'+n+'</strong><b>→</b></button>').join(''));document.querySelectorAll('[data-place]').forEach(e=>e.onclick=()=>showPlace(e.dataset.place))}else sheet('<span class="tag">EPISODE INDEX</span><h2 id="sheetTitle">Houses</h2><p>Families connected to the people in this chapter.</p>'+['Stark','Baratheon','Lannister','Targaryen','Arryn','Tully','Greyjoy','Mormont','Clegane'].map(n=>'<div class="listrow"><span class="avatar">⚑</span><strong>House '+n+'</strong></div>').join(''))});
-$('episode').onclick=()=>sheet('<span class="tag">EPISODE SELECTOR</span><h2 id="sheetTitle">The story begins</h2><p>Season 01</p><div class="listrow"><span class="avatar">01</span><span><strong>Winter Is Coming</strong><small>Currently selected</small></span><b>✓</b></div><p style="margin-top:18px">More episodes can be added to the atlas later.</p>');$('info').onclick=()=>sheet('<span class="tag">ABOUT THE ATLAS</span><h2 id="sheetTitle">A guide to the realm</h2><p>This fan-made relief map uses the speculative world geography by cadaei, theMountainGoat and Tear; copyright George R. R. Martin. The geometry has been restyled and cropped. <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>. Some geography and routes are speculative. Characters are represented by a generic illustrated traveler, not individual likenesses. The episode index is incomplete.</p><p style="margin-top:12px">The playback follows major scenes, including events in Essos; it does not imply every scene-to-scene transition is a journey.</p>');$('close').onclick=()=>$('backdrop').hidden=true;$('backdrop').onclick=e=>{if(e.target===$('backdrop'))$('backdrop').hidden=true};document.onkeydown=e=>{if(e.key==='Escape')$('backdrop').hidden=true};
-function transform(){$('map').style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'}$('zoomIn').onclick=()=>{scale=Math.min(3,scale+.35);transform()};$('zoomOut').onclick=()=>{scale=Math.max(1,scale-.35);if(scale===1)x=y=0;transform()};$('reset').onclick=()=>{scale=1;x=y=0;transform()};let pointers=new Map(),gesture=null;
-$('map').addEventListener('pointerdown',e=>{pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});$('map').setPointerCapture(e.pointerId);if(pointers.size===1)gesture={x:e.clientX-x,y:e.clientY-y};else if(pointers.size===2){let a=[...pointers.values()];gesture={distance:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),scale}}});
-$('map').addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1&&gesture&&'x' in gesture){x=e.clientX-gesture.x;y=e.clientY-gesture.y;transform()}else if(pointers.size===2&&gesture&&gesture.distance){let a=[...pointers.values()];scale=Math.max(1,Math.min(4,gesture.scale*Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)/gesture.distance));transform()}});
+$('episode').onclick=()=>sheet('<span class="tag">EPISODE SELECTOR</span><h2 id="sheetTitle">The story begins</h2><p>Season 01</p><div class="listrow"><span class="avatar">01</span><span><strong>Winter Is Coming</strong><small>Currently selected</small></span><b>✓</b></div><p style="margin-top:18px">More episodes can be added to the atlas later.</p>');$('info').onclick=()=>sheet('<span class="tag">ABOUT THE ATLAS</span><h2 id="sheetTitle">A guide to the realm</h2><p>This fan-made relief map uses the speculative world geography by cadaei, theMountainGoat and Tear; copyright George R. R. Martin. The geometry has been restyled and cropped. <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>. Some geography and routes are speculative. Character images are supplied by TVmaze and require an internet connection. The episode index is incomplete.</p><p style="margin-top:12px">The playback follows major scenes, including events in Essos; it does not imply every scene-to-scene transition is a journey.</p>');$('close').onclick=()=>$('backdrop').hidden=true;$('backdrop').onclick=e=>{if(e.target===$('backdrop'))$('backdrop').hidden=true};document.onkeydown=e=>{if(e.key==='Escape')$('backdrop').hidden=true};
+
+function transform(){const frame=$('mapframe');x=Math.min(0,Math.max(frame.clientWidth*(1-scale),x));y=Math.min(0,Math.max(frame.clientHeight*(1-scale),y));$('map').style.transform='translate('+x+'px,'+y+'px) scale('+scale+')'}
+function zoom(next,cx,cy){let old=scale;scale=Math.max(1,Math.min(4,next));x=cx-(cx-x)*scale/old;y=cy-(cy-y)*scale/old;transform()}
+$('zoomIn').onclick=()=>zoom(scale+.35,$('mapframe').clientWidth/2,$('mapframe').clientHeight/2);
+$('zoomOut').onclick=()=>zoom(scale-.35,$('mapframe').clientWidth/2,$('mapframe').clientHeight/2);
+$('reset').onclick=()=>{scale=1;x=y=0;transform()};
+let pointers=new Map(),gesture=null;
+$('map').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});$('map').setPointerCapture(e.pointerId);if(pointers.size===1)gesture={x:e.clientX-x,y:e.clientY-y};else if(pointers.size===2){let a=[...pointers.values()];gesture={distance:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),scale}}});
+$('map').addEventListener('pointermove',e=>{if(!pointers.has(e.pointerId))return;pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===1&&gesture&&'x' in gesture){x=e.clientX-gesture.x;y=e.clientY-gesture.y;transform()}else if(pointers.size===2&&gesture&&gesture.distance){let a=[...pointers.values()],rect=$('mapframe').getBoundingClientRect();zoom(gesture.scale*Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)/gesture.distance,(a[0].x+a[1].x)/2-rect.left,(a[0].y+a[1].y)/2-rect.top)}});
 function endPointer(e){pointers.delete(e.pointerId);let a=[...pointers.values()];gesture=a.length===1?{x:a[0].x-x,y:a[0].y-y}:null}
-$('map').addEventListener('pointerup',endPointer);$('map').addEventListener('pointercancel',endPointer);
+$('map').addEventListener('pointerup',endPointer);$('map').addEventListener('pointercancel',endPointer);window.addEventListener('resize',transform);
+
 render();if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
