@@ -12,3 +12,9 @@
 .toast{position:absolute;bottom:calc(84px + env(safe-area-inset-bottom));left:15px;max-width:calc(100% - 90px);background:#183330ec;color:#f4ead1;border:1px solid #d7c28a88;border-radius:8px;padding:11px 14px;box-shadow:0 4px 15px #0b242477;font-size:12px;line-height:1.4;z-index:4}
 .toast[hidden]{display:none}
 .sheet .portrait{width:76px;height:76px;border-radius:50%;object-fit:cover;object-position:center 18%;border:2px solid #b29b66}
+
+/* The world map uses an undistorted, landscape coordinate plane. */
+.map{width:max(100%,calc(100dvh * 1.29577465));height:auto;aspect-ratio:92 / 71}
+.terrain{object-fit:fill}
+.terrain{display:block}
+@media(min-width:650px){main{width:min(100%,700px);right:auto}}
